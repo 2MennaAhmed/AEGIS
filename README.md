@@ -30,13 +30,13 @@ report.py is currently a reserved placeholder; report export is implemented insi
 
 ## Requirements
 
-Python 3.10 or newer recommended.
+Python 3.10 or newer.
 Nmap installed separately on the operating system.
+Git.
 Python packages listed in requirements.txt.
 
 ## Authorized scope
-Create a scope.json file in the project folder before running AEGIS. Include only targets you own or are explicitly authorized to test.
-
+The scope.json file is not included in the repository. Create it manually in the project root directory before running an assessment.
 Example:
 
 json
@@ -45,77 +45,134 @@ json
   "authorized_targets": ["192.0.2.10/32"]
 }
 
+Replace the example target with an IP address or network range that you own or are explicitly authorized to assess.
+Do not add public or third-party targets without explicit authorization.
+
 ## Run on Kali Linux
-Install Nmap if it is not already installed:
+1. Install the required system packages:
 
-bash
 sudo apt update
-sudo apt install -y nmap python3-venv
+sudo apt install -y git nmap python3-venv
 
-Clone the project and start the dashboard:
+2. Clone the repository:
 
-bash
 git clone https://github.com/2MennaAhmed/AEGIS.git
 cd AEGIS
+
+3. Create and activate a virtual environment:
+
 python3 -m venv .venv
 source .venv/bin/activate
+
+4. Install Python dependencies:
+
 pip install -r requirements.txt
+
+5. Create your local scope.json file using the example in the Authorized Scope Configuration section.
+
+6. Start the dashboard:
+
 python3 dashboard.py
 
-Create scope.json (see above) before running an assessment.
+Open the following address in your browser:
 
-Open http://127.0.0.1:5000. Stop the web server with Ctrl+C.
+http://127.0.0.1:5000
 
-Do not add public or third-party targets without explicit authorization.
+Stop the server using Ctrl+C.
 ## Run on Windows
 
-1. Install Python 3 and select the option to add Python to PATH.
-2. Install Git.
-3. Install Nmap for Windows and ensure nmap.exe is available on PATH.
-4. Open Command Prompt and run:
-bat
+1. Install the following:
+
+Python 3.10 or newer. Make sure Python is added to PATH.
+Git.
+Nmap for Windows. Make sure nmap.exe is available on PATH.
+
+2. Clone the repository:
+
+Open Command Prompt and run:
 git clone https://github.com/2MennaAhmed/AEGIS.git
 cd AEGIS
+
+3. Create a virtual environment:
+
+py -m venv .venv
+
+4. Activate the virtual environment:
+
+.venv\Scripts\activate
+
+5. Install Python dependencies:
+
 py -m pip install -r requirements.txt
+
+6. Create your local scope.json file using the example in the Authorized Scope Configuration section.
+
+7. Start the dashboard:
+
 py dashboard.py
 
-Create scope.json (see above) before running an assessment.
+Open the following address in your browser:
 
-Open http://127.0.0.1:5000.
+http://127.0.0.1:5000
 
-The web dashboard binds to localhost. It is not configured as a public server.
+The dashboard binds to localhost and is not configured as a public server.
 
 ## Dashboard functions
 
-- Overview: latest saved report data.
-- Scope: displays configured authorized targets.
-- Findings: search, severity filter, and port filter.
-- History: open full reports where a snapshot exists.
-- Legacy history: older records without a saved detail snapshot can only display summary statistics; original findings cannot be reconstructed.
-- Comparison: compares summary metrics for two selected records.
-- Export: JSON and PDF exports are available for records with full snapshots.
+Overview: Displays the latest saved assessment data.
+
+Scope: Displays configured authorized targets.
+
+Findings: Supports search, severity filtering, and port filtering.
+
+History: Opens full reports when a detailed snapshot is available.
+
+Legacy History: Older records without detailed snapshots display summary statistics only. Original findings cannot be reconstructed.
+
+Comparison: Compares summary metrics between two selected records.
+
+Export: Supports JSON and PDF exports for records with full snapshots.
 
 ## Important limitations
 
-- A filtered port is not proof of a vulnerability and is not proof that a service is secure.
-- The displayed security score is a simple experimental heuristic, not a formal security rating or certification.
-- The auditor uses rules, not a comprehensive vulnerability database.
-- The tool does not perform exploitation.
-- PDF export requires ReportLab.
-- Nmap must be installed separately from Python dependencies.
-- The dashboard is intended for local use.
+A filtered port is not proof that a vulnerability exists or that a service is secure.
+
+The displayed security score is an experimental heuristic, not a formal security rating or certification.
+
+The auditor uses predefined rules and does not rely on a comprehensive vulnerability database.
+
+The tool does not perform exploitation.
+
+PDF export requires ReportLab.
+
+Nmap must be installed separately from Python dependencies.
+
+The dashboard is intended for local use.
 
 ## Troubleshooting
 
-If the dashboard cannot start (with the virtual environment activated on Kali):
+Dashboard Does Not Start
 
-bash
+Make sure the virtual environment is activated, then run:
+
 python3 -m py_compile dashboard.py
 pip install -r requirements.txt
 
-If Nmap cannot be found, verify:
+On Windows, use:
 
-bash
+py -m py_compile dashboard.py
+py -m pip install -r requirements.txt
+
+Nmap Cannot Be Found
+
+Verify that Nmap is installed and available on PATH:
+
 nmap --version
 
-If port results are filtered, check lab networking and firewall rules. Do not disable the firewall as a troubleshooting shortcut.
+Ports Appear as Filtered
+
+Check the lab network configuration and firewall rules. Do not disable the firewall as a troubleshooting shortcut.
+
+## Security Notice
+
+AEGIS is intended exclusively for authorized security assessments. Always verify the configured scope before running an assessment. Never scan systems or networks without explicit permission.
