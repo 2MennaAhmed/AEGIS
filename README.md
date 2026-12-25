@@ -119,6 +119,3 @@ bash
 nmap --version
 
 If port results are filtered, check lab networking and firewall rules. Do not disable the firewall as a troubleshooting shortcut.
-
-The ZIP archive includes the project source, documentation, and existing
-reports, while excluding Python cache folders and backup c
