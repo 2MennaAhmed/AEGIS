@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEGIS | Security Assessment Platform</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+    <div>
+        <h1>AEGIS</h1>
+        <p>Automated Security Assessment Platform</p>
+    </div>
+    <span class="local-label">● Local Assessment</span>
+</header>
+
+<main class="container">
+
+    <section id="dashboardView">
+
+        <section class="welcome">
+            <div>
+                <h2>Security Overview</h2>
+                <p>Monitor authorized targets and security findings.</p>
+            </div>
+            <button id="scanButton" type="button" onclick="runScan()">
+                Run New Assessment
+            </button>
+        </section>
+
+        <div id="message" class="message">Dashboard ready.</div>
+
+        <section class="panel progress-panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Assessment Status</h2>
+                    <p id="scanStage">Ready</p>
+                </div>
+                <span id="scanStatusBadge" class="status-badge">Idle</span>
+            </div>
+            <div class="progress-track">
+                <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <small id="progressDescription">
+                No assessment is currently running.
+            </small>
+        </section>
+
+        <section class="stats">
+            <div class="card score">
+                <p>Security Score</p>
+                <h2 id="score">--</h2>
+                <small>Experimental score / 100</small>
+            </div>
+            <div class="card">
+                <p>Services Discovered</p>
+                <h2 id="services">--</h2>
+            </div>
+            <div class="card">
+                <p>Security Findings</p>
+                <h2 id="findingsCount">--</h2>
+            </div>
+            <div class="card">
+                <p>Information Disclosures</p>
+                <h2 id="disclosuresCount">--</h2>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Severity Distribution</h2>
+            <div class="severity-grid">
+                <div class="severity high">HIGH <strong id="high">0</strong></div>
+                <div class="severity medium">MEDIUM <strong id="medium">0</strong></div>
+                <div class="severity low">LOW <strong id="low">0</strong></div>
+                <div class="severity info">INFO <strong id="info">0</strong></div>
+            </div>
+            <div class="chart-container">
+                <canvas id="severityChart" width="700" height="220"></canvas>
+            </div>
+        </section>
+
+
+<section class="panel" id="scanConfigPanel">
+    <h2>Scan Configuration</h2>
+    <p>Configure an authorized target and assessment profile.</p>
+    <div class="config-grid">
+        <label>Authorized Target
+            <select id="configTarget"></select>
+        </label>
+        <label>Ports (comma-separated)
+            <input id="configPorts" type="text"
+                   placeholder="21,22,80,443,8080">
+        </label>
+        <label>Scan Profile
+            <select id="configProfile">
+                <option value="service">Service Detection</option>
+                <option value="connect">TCP Connect</option>
+            </select>
+        </label>
+    </div>
+    <button class="primary-button" onclick="saveScanConfiguration()">
+        Save Configuration
+    </button>
+    <p id="configMessage" class="message"></p>
+</section>
+
+        <section class="panel">
+            <h2>Assessment Information</h2>
+            <p>Target: <strong id="target">--</strong></p>
+            <p>Last Scan: <strong id="scanDate">--</strong></p>
+        </section>
+
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Authorized Scope Management</h2>
+                    <p>Targets configured in scope.json.</p>
+                </div>
+                <button class="secondary-button" onclick="refreshScope()">
+                    Refresh Scope
+                </button>
+            </div>
+            <p>Project: <strong id="scopeProject">--</strong></p>
+            <div id="scopeTargets" class="scope-list">
+                Loading authorized targets...
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Security Findings</h2>
+                    <p>Filter and inspect assessment observations.</p>
+                </div>
+            </div>
+
+            <div class="filters">
+                <input id="findingSearch" type="search"
+                       placeholder="Search title, service, description..."
+                       oninput="applyFindingFilters()">
+
+                <select id="severityFilter" onchange="applyFindingFilters()">
+                    <option value="">All Severities</option>
+                    <option value="HIGH">High</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="LOW">Low</option>
+                    <option value="INFO">Info</option>
+                </select>
+
+                <input id="portFilter" type="number" min="1" max="65535"
+                       placeholder="Port"
+                       oninput="applyFindingFilters()">
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Port</th>
+                            <th>Service</th>
+                            <th>Severity</th>
+                            <th>Recommendation</th>
+                        </tr>
+                    </thead>
+                    <tbody id="findingsTable"></tbody>
+                </table>
+            </div>
+            <p id="findingsEmpty" class="empty-state" style="display:none;">
+                No matching findings.
+            </p>
+        </section>
+
+        <section class="panel">
+            <h2>Information Disclosure</h2>
+            <div id="disclosureList"></div>
+        </section>
+
+        <section class="panel">
+            <h2>Assessment History</h2>
+            <p>Open, export, and compare previous assessments.</p>
+
+            <div class="filters">
+                <input id="historySearch" type="search"
+                       placeholder="Search by target or assessment ID..."
+                       oninput="renderHistory()">
+                <button class="secondary-button" onclick="compareSelected()">
+                    Compare Selected
+                </button>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Select</th>
+                            <th>Date</th>
+                            <th>Target</th>
+                            <th>Score</th>
+                            <th>Services</th>
+                            <th>Findings</th>
+                            <th>Disclosures</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTable"></tbody>
+                </table>
+            </div>
+            <p id="historyEmpty" class="empty-state">
+                No previous assessments recorded.
+            </p>
+        </section>
+
+        <section id="comparisonPanel" class="panel" style="display:none;">
+            <div class="section-heading">
+                <h2>Assessment Comparison</h2>
+                <button class="secondary-button" onclick="closeComparison()">
+                    Close
+                </button>
+            </div>
+            <div id="comparisonContent"></div>
+        </section>
+
+    </section>
+
+    <section id="detailsView" style="display:none;">
+
+        <section class="welcome">
+            <div>
+                <h2>Assessment Details</h2>
+                <p id="detailsSubtitle">Full security assessment report.</p>
+            </div>
+            <button onclick="backToDashboard()">Back to Dashboard</button>
+        </section>
+
+        <div class="details-actions">
+            <button onclick="exportReport('json')">Export JSON</button>
+            <button onclick="exportReport('pdf')">Export PDF</button>
+        </div>
+
+        <div class="stats">
+            <div class="card score">
+                <p>Security Score</p>
+                <h2 id="detailScore">--</h2>
+                <small>Experimental score / 100</small>
+            </div>
+            <div class="card">
+                <p>Services</p>
+                <h2 id="detailServices">--</h2>
+            </div>
+            <div class="card">
+                <p>Security Findings</p>
+                <h2 id="detailFindings">--</h2>
+            </div>
+            <div class="card">
+                <p>Disclosures</p>
+                <h2 id="detailDisclosures">--</h2>
+            </div>
+        </div>
+
+        <section class="panel">
+            <h2>Assessment Information</h2>
+            <p>Target: <strong id="detailTarget">--</strong></p>
+            <p>Date: <strong id="detailDate">--</strong></p>
+            <p>Assessment ID: <strong id="detailId">--</strong></p>
+        </section>
+
+        <section class="panel">
+            <h2>Discovered Services</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Port</th><th>Protocol</th><th>Service</th>
+                            <th>State</th><th>Product</th><th>Version</th>
+                        </tr>
+                    </thead>
+                    <tbody id="detailServicesTable"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Security Findings</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Title</th><th>Port</th><th>Service</th>
+                            <th>Severity</th><th>Description</th><th>Recommendation</th>
+                        </tr>
+                    </thead>
+                    <tbody id="detailFindingsTable"></tbody>
+                </table>
+            </div>
+        </section>
+
+
+<section class="panel">
+    <h2>Finding Details & Remediation</h2>
+    <p>Evidence, impact, confidence, recommendations and remediation tracking.</p>
+    <div id="findingDetailsList"></div>
+</section>
+
+        <section class="panel">
+            <h2>Information Disclosure</h2>
+            <div id="detailDisclosureList"></div>
+        </section>
+
+        <section class="panel">
+            <h2>Severity Distribution</h2>
+            <div class="severity-grid">
+                <div class="severity high">HIGH <strong id="detailHigh">0</strong></div>
+                <div class="severity medium">MEDIUM <strong id="detailMedium">0</strong></div>
+                <div class="severity low">LOW <strong id="detailLow">0</strong></div>
+                <div class="severity info">INFO <strong id="detailInfo">0</strong></div>
+            </div>
+        </section>
+
+    </section>
+
+</main>
+
+<footer>AEGIS | Authorized Security Assessment Only</footer>
+
+<script>
+let currentFindings = [];
+let currentHistory = [];
+let currentScanId = null;
+let selectedAssessments = new Set();
+let latestDashboard = null;
+
+function el(id) {
+    return document.getElementById(id);
+}
+
+function setText(id, value) {
+    el(id).textContent = value ?? "--";
+}
+
+function createCell(row, value, className = "") {
+    const cell = document.createElement("td");
+    cell.textContent = value ?? "--";
+    if (className) cell.className = className;
+    row.appendChild(cell);
+    return cell;
+}
+
+function formatDate(value) {
+    if (!value) return "--";
+    const date = new Date(value);
+    return isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function makeButton(label, callback, className = "") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    if (className) button.className = className;
+    button.addEventListener("click", callback);
+    return button;
+}
+
+function fillFindings(tableId, findings, detailed = false) {
+    const table = el(tableId);
+    table.replaceChildren();
+
+    (findings || []).forEach(item => {
+        const row = document.createElement("tr");
+
+        createCell(row, item.title);
+        createCell(row, item.port);
+        createCell(row, item.service);
+        createCell(
+            row,
+            item.severity,
+            "tag " + String(item.severity || "").toLowerCase()
+        );
+
+        if (detailed) createCell(row, item.description);
+        createCell(row, item.recommendation);
+
+        table.appendChild(row);
+    });
+}
+
+function fillDisclosures(containerId, findings) {
+    const list = el(containerId);
+    list.replaceChildren();
+
+    if (!findings || !findings.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No information disclosures recorded.";
+        list.appendChild(empty);
+        return;
+    }
+
+    findings.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "disclosure-item";
+
+        const title = document.createElement("strong");
+        title.textContent = item.title ?? "Disclosure";
+
+        const details = document.createElement("p");
+        details.textContent = item.details ?? item.description ?? "";
+
+        div.append(title, details);
+        list.appendChild(div);
+    });
+}
+
+function applyFindingFilters() {
+    const search = el("findingSearch").value.toLowerCase().trim();
+    const severity = el("severityFilter").value;
+    const port = el("portFilter").value;
+
+    const filtered = currentFindings.filter(item => {
+        const text = [
+            item.title, item.service, item.description,
+            item.recommendation, item.port
+        ].join(" ").toLowerCase();
+
+        return (!search || text.includes(search))
+            && (!severity || item.severity === severity)
+            && (!port || String(item.port) === port);
+    });
+
+    fillFindings("findingsTable", filtered);
+    el("findingsEmpty").style.display = filtered.length ? "none" : "block";
+}
+
+function drawSeverityChart(severity) {
+    const canvas = el("severityChart");
+    const ctx = canvas.getContext("2d");
+    const width = canvas.width;
+    const height = canvas.height;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const levels = [
+        {name: "HIGH", color: "#d85c66"},
+        {name: "MEDIUM", color: "#e6a54b"},
+        {name: "LOW", color: "#d5bd50"},
+        {name: "INFO", color: "#559bd5"}
+    ];
+
+    const values = levels.map(item => Number(severity[item.name] || 0));
+    const max = Math.max(1, ...values);
+    const barWidth = 90;
+    const gap = 70;
+    const start = 50;
+    const baseline = 175;
+
+    levels.forEach((item, index) => {
+        const x = start + index * (barWidth + gap);
+        const barHeight = (values[index] / max) * 125;
+
+        ctx.fillStyle = item.color;
+        ctx.fillRect(x, baseline - barHeight, barWidth, barHeight);
+
+        ctx.fillStyle = "#40556d";
+        ctx.font = "13px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(item.name, x + barWidth / 2, 198);
+        ctx.fillText(String(values[index]), x + barWidth / 2,
+            baseline - barHeight - 10);
+    });
+}
+
+async function refreshScope() {
+    try {
+        const response = await fetch("/api/scope");
+        if (!response.ok) throw new Error("Scope API error");
+
+        const data = await response.json();
+
+        setText("scopeProject", data.project_name);
+
+        const container = el("scopeTargets");
+        container.replaceChildren();
+
+        if (!data.authorized_targets.length) {
+            container.textContent = "No authorized targets configured.";
+            return;
+        }
+
+        data.authorized_targets.forEach(target => {
+            const item = document.createElement("div");
+            item.className = "scope-item";
+
+            const name = document.createElement("strong");
+            name.textContent = target;
+
+            const status = document.createElement("span");
+            status.className = "status-badge";
+            status.textContent = "Configured";
+
+            item.append(name, status);
+            container.appendChild(item);
+        });
+    } catch (error) {
+        el("scopeTargets").textContent = "Unable to load scope configuration.";
+    }
+}
+
+function renderHistory() {
+    const table = el("historyTable");
+    table.replaceChildren();
+
+    const search = el("historySearch").value.toLowerCase().trim();
+
+    const filtered = currentHistory.filter(item => {
+        return !search ||
+            String(item.target || "").toLowerCase().includes(search) ||
+            String(item.scan_id || "").toLowerCase().includes(search);
+    });
+
+    el("historyEmpty").style.display = filtered.length ? "none" : "block";
+
+    filtered.slice().reverse().forEach(item => {
+        const row = document.createElement("tr");
+
+        const selectCell = document.createElement("td");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        const historyKey = item.scan_id ||
+            "legacy:" + currentHistory.indexOf(item);
+
+        checkbox.checked = selectedAssessments.has(historyKey);
+        checkbox.disabled = false;
+
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked) selectedAssessments.add(historyKey);
+            else selectedAssessments.delete(historyKey);
+        });
+
+        selectCell.appendChild(checkbox);
+        row.appendChild(selectCell);
+
+        createCell(row, formatDate(item.scan_date));
+        createCell(row, item.target);
+        createCell(row, item.security_score);
+        createCell(row, item.total_services);
+        createCell(row, item.total_findings);
+        createCell(row, item.total_disclosures);
+
+        const actionCell = document.createElement("td");
+
+        const detailsButton = makeButton(
+            item.scan_id ? "View Details" : "View Summary",
+            () => item.scan_id
+                ? openAssessment(item.scan_id)
+                : openLegacyAssessment(item),
+            "small-button"
+        );
+
+        actionCell.appendChild(detailsButton);
+
+        if (item.scan_id) {
+            actionCell.appendChild(makeButton(
+                "JSON",
+                () => downloadReport(item.scan_id, "json"),
+                "small-button secondary-button"
+            ));
+        }
+
+        row.appendChild(actionCell);
+        table.appendChild(row);
+    });
+}
+
+async function refreshDashboard() {
+    try {
+        const response = await fetch("/api/dashboard", {cache: "no-store"});
+        if (!response.ok) throw new Error("Dashboard API error");
+
+        const data = await response.json();
+        latestDashboard = data;
+
+        setText("score", data.security_score);
+        setText("services", data.total_services);
+        setText("findingsCount", data.total_findings);
+        setText("disclosuresCount", data.total_disclosures);
+        setText("target", data.target);
+        setText("scanDate", formatDate(data.scan_date));
+
+        for (const level of ["HIGH", "MEDIUM", "LOW", "INFO"]) {
+            setText(level.toLowerCase(), (data.severity || {})[level] || 0);
+        }
+
+        drawSeverityChart(data.severity || {});
+
+        currentFindings = data.findings || [];
+        applyFindingFilters();
+
+        fillDisclosures("disclosureList", data.disclosures);
+
+        currentHistory = data.history || [];
+        renderHistory();
+
+        const running = Boolean(data.scan_status?.running);
+        const status = data.scan_status || {};
+
+        el("scanButton").disabled = running;
+        el("scanButton").textContent = running
+            ? "Assessment Running..."
+            : "Run New Assessment";
+
+        setText("scanStage", status.stage || "Ready");
+        setText("progressDescription", status.message || "Ready");
+
+        setText("scanStatusBadge", running ? "Running" : "Idle");
+        el("scanStatusBadge").className =
+            "status-badge " + (running ? "running" : "");
+
+        // This is an activity indicator, not a measured percentage.
+        el("progressBar").classList.toggle("indeterminate", running);
+        el("progressBar").style.width = running ? "100%" : "0%";
+
+        setText("message", status.message || "Dashboard ready.");
+
+    } catch (error) {
+        setText("message", "Unable to load dashboard data.");
+    }
+}
+
+
+function openLegacyAssessment(item) {
+    currentScanId = null;
+
+    const severity = item.severity || {};
+
+    setText("detailsSubtitle",
+        "Legacy assessment — summary only; full details were not saved.");
+    setText("detailScore", item.security_score ?? "--");
+    setText("detailServices", item.total_services ?? 0);
+    setText("detailFindings", item.total_findings ?? 0);
+    setText("detailDisclosures", item.total_disclosures ?? 0);
+    setText("detailTarget", item.target || "Unknown");
+    setText("detailDate", formatDate(item.scan_date));
+    setText("detailId", "Legacy record — no detailed report ID");
+
+    ["detailServicesTable", "detailFindingsTable"].forEach(id =>
+        el(id).replaceChildren()
+    );
+
+    fillDisclosures("detailDisclosureList", []);
+
+    for (const level of ["HIGH", "MEDIUM", "LOW", "INFO"]) {
+        const id = "detail" + level.charAt(0) +
+            level.slice(1).toLowerCase();
+        setText(id, severity[level] || 0);
+    }
+
+    const note = document.createElement("p");
+    note.className = "legacy-notice";
+    note.textContent =
+        "This older record contains summary statistics only. " +
+        "Its original service and finding details are not available.";
+    el("detailDisclosureList").prepend(note);
+
+    el("dashboardView").style.display = "none";
+    el("detailsView").style.display = "block";
+    window.scrollTo(0, 0);
+}
+
+async function openAssessment(scanId) {
+    if (!scanId) {
+        alert("Detailed report is not available for this older assessment.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "/api/history/" + encodeURIComponent(scanId),
+            {cache: "no-store"}
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Could not load assessment details.");
+        }
+
+        currentScanId = scanId;
+
+        const audit = data.security_audit || {};
+        const discovery = data.discovery || [];
+        const disclosure = data.disclosure || {};
+
+        setText("detailsSubtitle", "Full report for " + (data.target || "Unknown"));
+        setText("detailScore", audit.security_score ?? "--");
+        setText("detailServices", discovery.length);
+        setText("detailFindings", audit.total_findings ?? 0);
+        setText("detailDisclosures", disclosure.total_disclosures ?? 0);
+        setText("detailTarget", data.target);
+        setText("detailDate", formatDate(data.scan_date));
+        setText("detailId", data.scan_id);
+
+        const servicesTable = el("detailServicesTable");
+        servicesTable.replaceChildren();
+
+        discovery.forEach(item => {
+            const row = document.createElement("tr");
+            createCell(row, item.port);
+            createCell(row, item.protocol);
+            createCell(row, item.service);
+            createCell(row, item.state);
+            createCell(row, item.product);
+            createCell(row, item.version);
+            servicesTable.appendChild(row);
+        });
+
+        fillFindings("detailFindingsTable", audit.findings, true);
+        fillDisclosures("detailDisclosureList", disclosure.findings);
+
+        const severity = audit.severity_summary || {};
+
+        for (const level of ["HIGH", "MEDIUM", "LOW", "INFO"]) {
+            const id = "detail" + level.charAt(0) +
+                level.slice(1).toLowerCase();
+            setText(id, severity[level] || 0);
+        }
+
+        el("dashboardView").style.display = "none";
+        el("detailsView").style.display = "block";
+        window.scrollTo(0, 0);
+
+    } catch (error) {
+        alert(error.message || "Unable to load assessment details.");
+    }
+}
+
+function backToDashboard() {
+    el("detailsView").style.display = "none";
+    el("dashboardView").style.display = "block";
+    currentScanId = null;
+    window.scrollTo(0, 0);
+}
+
+function downloadReport(scanId, format) {
+    if (!scanId) return;
+
+    const allowed = ["json", "pdf"];
+    if (!allowed.includes(format)) return;
+
+    window.location.href =
+        `/api/export/${format}/${encodeURIComponent(scanId)}`;
+}
+
+function exportReport(format) {
+    if (!currentScanId) {
+        alert("A full export is unavailable for this legacy summary.");
+        return;
+    }
+    downloadReport(currentScanId, format);
+}
+
+async function compareSelected() {
+    const ids = Array.from(selectedAssessments);
+
+    if (ids.length !== 2) {
+        alert("Select exactly two assessments to compare.");
+        return;
+    }
+
+    try {
+        const results = await Promise.all(ids.map(async key => {
+            const index = key.startsWith("legacy:")
+                ? Number(key.slice(7))
+                : -1;
+
+            const item = index >= 0
+                ? currentHistory[index]
+                : currentHistory.find(record => record.scan_id === key);
+
+            if (!item) throw new Error("Selected history record was not found.");
+
+            if (!item.scan_id) {
+                return {
+                    target: item.target,
+                    scan_date: item.scan_date,
+                    legacy: true,
+                    security_audit: {
+                        security_score: item.security_score,
+                        total_findings: item.total_findings
+                    },
+                    discovery: Array(Number(item.total_services) || 0),
+                    disclosure: {
+                        total_disclosures: item.total_disclosures
+                    }
+                };
+            }
+
+            const response = await fetch(
+                "/api/history/" + encodeURIComponent(item.scan_id),
+                {cache: "no-store"}
+            );
+
+            if (!response.ok) {
+                throw new Error("Could not load a selected detailed report.");
+            }
+
+            return response.json();
+        }));
+
+        const content = el("comparisonContent");
+        content.replaceChildren();
+
+        const rows = [
+            ["Target", results[0].target, results[1].target],
+            ["Date", formatDate(results[0].scan_date), formatDate(results[1].scan_date)],
+            ["Security Score",
+                results[0].security_audit?.security_score ?? "--",
+                results[1].security_audit?.security_score ?? "--"],
+            ["Services", results[0].discovery?.length ?? 0,
+                results[1].discovery?.length ?? 0],
+            ["Findings",
+                results[0].security_audit?.total_findings ?? 0,
+                results[1].security_audit?.total_findings ?? 0],
+            ["Disclosures",
+                results[0].disclosure?.total_disclosures ?? 0,
+                results[1].disclosure?.total_disclosures ?? 0],
+            ["Record Type",
+                results[0].legacy ? "Legacy summary" : "Detailed report",
+                results[1].legacy ? "Legacy summary" : "Detailed report"]
+        ];
+
+        const table = document.createElement("table");
+        const header = document.createElement("tr");
+
+        ["Metric", "Assessment 1", "Assessment 2"].forEach(value =>
+            createCell(header, value)
+        );
+
+        table.appendChild(header);
+
+        rows.forEach(values => {
+            const row = document.createElement("tr");
+            values.forEach(value => createCell(row, value));
+            table.appendChild(row);
+        });
+
+        content.appendChild(table);
+        el("comparisonPanel").style.display = "block";
+        el("comparisonPanel").scrollIntoView({behavior: "smooth"});
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+function closeComparison() {
+    el("comparisonPanel").style.display = "none";
+}
+
+async function runScan() {
+    if (!confirm(
+        "Start a new assessment against the configured authorized scope?"
+    )) return;
+
+    el("scanButton").disabled = true;
+
+    try {
+        const response = await fetch("/api/run-scan", {method: "POST"});
+        const data = await response.json();
+
+        setText("message", data.message);
+
+        if (!response.ok) {
+            el("scanButton").disabled = false;
+        }
+    } catch (error) {
+        setText("message", "Could not start assessment.");
+        el("scanButton").disabled = false;
+    }
+
+    refreshDashboard();
+}
+
+refreshDashboard();
+refreshScope();
+
+setInterval(refreshDashboard, 3000);
+
+
+// =========================================================
+// AEGIS FINAL UI INTEGRATION
+// =========================================================
+
+function safeValue(value, fallback = "--") {
+    if (value === null || value === undefined || value === "") return fallback;
+    return String(value);
+}
+
+function addTextElement(parent, tag, value, className = "") {
+    const node = document.createElement(tag);
+    node.textContent = safeValue(value);
+    if (className) node.className = className;
+    parent.appendChild(node);
+    return node;
+}
+
+async function loadScanConfiguration() {
+    try {
+        const response = await fetch("/api/scan-config", {cache: "no-store"});
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Unable to load configuration.");
+        }
+
+        const targetSelect = el("configTarget");
+        targetSelect.replaceChildren();
+
+        (data.authorized_targets || []).forEach(target => {
+            const option = document.createElement("option");
+            option.value = target;
+            option.textContent = target;
+            targetSelect.appendChild(option);
+        });
+
+        const config = data.config || {};
+        if (config.target) targetSelect.value = config.target;
+
+        el("configPorts").value = (config.ports || data.default_ports || []).join(",");
+        el("configProfile").value = config.profile || "service";
+
+    } catch (error) {
+        setText("configMessage", error.message);
+    }
+}
+
+async function saveScanConfiguration() {
+    const ports = el("configPorts").value
+        .split(",")
+        .map(value => Number(value.trim()))
+        .filter(value => Number.isInteger(value) && value >= 1 && value <= 65535);
+
+    const payload = {
+        target: el("configTarget").value,
+        ports,
+        profile: el("configProfile").value
+    };
+
+    try {
+        const response = await fetch("/api/scan-config", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Configuration save failed.");
+        }
+
+        setText("configMessage", "Configuration saved successfully.");
+        setText("message", data.message || "Configuration saved.");
+
+    } catch (error) {
+        setText("configMessage", error.message);
+    }
+}
+
+function renderFindingDetails(findings, scanId) {
+    const container = el("findingDetailsList");
+    container.replaceChildren();
+
+    if (!findings || !findings.length) {
+        addTextElement(container, "p", "No security findings recorded.");
+        return;
+    }
+
+    findings.forEach(finding => {
+        const card = document.createElement("article");
+        card.className = "finding-detail-card";
+
+        addTextElement(card, "h3", finding.title || "Untitled finding");
+        addTextElement(card, "p", "Severity: " + safeValue(finding.severity));
+        addTextElement(card, "p", "Host: " + safeValue(finding.host));
+        addTextElement(card, "p", "Port: " + safeValue(finding.port));
+        addTextElement(card, "p", "Description: " + safeValue(finding.description));
+        addTextElement(card, "p", "Evidence: " + safeValue(finding.evidence));
+        addTextElement(card, "p", "Impact: " + safeValue(finding.impact));
+        addTextElement(card, "p", "Confidence: " + safeValue(finding.confidence));
+        addTextElement(card, "p", "Recommendation: " + safeValue(finding.recommendation));
+
+        const findingId = [
+            safeValue(finding.host, "unknown"),
+            safeValue(finding.port, "unknown"),
+            safeValue(finding.title, "unknown")
+        ].join("|");
+
+        const statusLabel = document.createElement("label");
+        statusLabel.textContent = "Remediation Status";
+
+        const status = document.createElement("select");
+        status.className = "remediation-status";
+
+        [
+            ["open", "Open"],
+            ["in_progress", "In Progress"],
+            ["fixed", "Fixed"],
+            ["accepted", "Accepted"]
+        ].forEach(([value, label]) => {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            status.appendChild(option);
+        });
+
+        const notesLabel = document.createElement("label");
+        notesLabel.textContent = "Remediation Notes";
+
+        const notes = document.createElement("textarea");
+        notes.maxLength = 2000;
+        notes.rows = 3;
+        notes.placeholder = "Document remediation actions or observations...";
+
+        const save = makeButton("Save Remediation", async () => {
+            save.disabled = true;
+            try {
+                const response = await fetch("/api/remediation", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        scan_id: scanId,
+                        finding_id: findingId,
+                        status: status.value,
+                        notes: notes.value
+                    })
+                });
+
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    throw new Error(result.error || "Remediation update failed.");
+                }
+
+                addTextElement(card, "p", "Remediation saved successfully.", "success-message");
+            } catch (error) {
+                alert(error.message);
+            } finally {
+                save.disabled = false;
+            }
+        }, "small-button primary-button");
+
+        statusLabel.appendChild(status);
+        notesLabel.appendChild(notes);
+        card.append(statusLabel, notesLabel, save);
+        container.appendChild(card);
+    });
+
+    loadRemediationStatuses(scanId);
+}
+
+async function loadRemediationStatuses(scanId) {
+    try {
+        const response = await fetch("/api/remediation", {cache: "no-store"});
+        const data = await response.json();
+        const items = data.items || [];
+
+        document.querySelectorAll(".finding-detail-card").forEach(card => {
+            const title = card.querySelector("h3")?.textContent;
+            const host = card.querySelector("p:nth-of-type(2)")?.textContent;
+            const port = card.querySelector("p:nth-of-type(3)")?.textContent;
+
+            const match = items.find(item =>
+                item.title === title &&
+                host?.includes(safeValue(item.host)) &&
+                port?.includes(safeValue(item.port))
+            );
+
+            if (match) {
+                const status = card.querySelector(".remediation-status");
+                const notes = card.querySelector("textarea");
+                if (status) status.value = match.status || "open";
+                if (notes) notes.value = match.notes || "";
+            }
+        });
+    } catch (error) {
+        console.warn("Remediation status could not be loaded.");
+    }
+}
+
+// Correct history fields and preserve legacy summary records.
+function renderHistory() {
+    const table = el("historyTable");
+    table.replaceChildren();
+
+    const search = el("historySearch").value.toLowerCase().trim();
+
+    const filtered = currentHistory.filter(item =>
+        !search ||
+        String(item.target || "").toLowerCase().includes(search) ||
+        String(item.scan_id || "").toLowerCase().includes(search)
+    );
+
+    el("historyEmpty").style.display = filtered.length ? "none" : "block";
+
+    filtered.slice().reverse().forEach(item => {
+        const row = document.createElement("tr");
+        const selectCell = document.createElement("td");
+        const checkbox = document.createElement("input");
+
+        const scanId = item.scan_id;
+        const key = scanId || "legacy:" + currentHistory.indexOf(item);
+
+        checkbox.type = "checkbox";
+        checkbox.checked = selectedAssessments.has(key);
+        checkbox.disabled = !scanId;
+
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked) selectedAssessments.add(key);
+            else selectedAssessments.delete(key);
+        });
+
+        selectCell.appendChild(checkbox);
+        row.appendChild(selectCell);
+
+        createCell(row, formatDate(item.date || item.scan_date));
+        createCell(row, item.target);
+        createCell(row, item.security_score ?? item.score ?? "--");
+        createCell(row, item.total_services ?? "--");
+        createCell(row, item.total_findings ?? "--");
+        createCell(row, item.total_disclosures ?? "--");
+
+        const actions = document.createElement("td");
+
+        actions.appendChild(makeButton(
+            scanId ? "View Details" : "View Summary",
+            () => scanId ? openAssessment(scanId) : openLegacyAssessment(item),
+            "small-button"
+        ));
+
+        if (scanId) {
+            actions.appendChild(makeButton(
+                "JSON",
+                () => downloadReport(scanId, "json"),
+                "small-button secondary-button"
+            ));
+        }
+
+        row.appendChild(actions);
+        table.appendChild(row);
+    });
+}
+
+// Correct dashboard response field names.
+async function refreshDashboard() {
+    try {
+        const response = await fetch("/api/dashboard", {cache: "no-store"});
+        if (!response.ok) throw new Error("Dashboard API error.");
+
+        const data = await response.json();
+        latestDashboard = data;
+
+        setText("score", data.score);
+        setText("services", data.services);
+        setText("findingsCount", data.findings);
+        setText("disclosuresCount", data.total_disclosures);
+        setText("target", data.target);
+        setText("scanDate", formatDate(data.scan_date));
+
+        for (const level of ["HIGH", "MEDIUM", "LOW", "INFO"]) {
+            setText(level.toLowerCase(), (data.severity || {})[level] || 0);
+        }
+
+        drawSeverityChart(data.severity || {});
+        currentFindings = data.security_findings || [];
+        applyFindingFilters();
+        fillDisclosures("disclosureList", data.disclosures || []);
+
+        currentHistory = data.history || [];
+        renderHistory();
+
+        const status = data.scan_status || {};
+        const running = Boolean(status.running);
+
+        el("scanButton").disabled = running;
+        el("scanButton").textContent = running
+            ? "Assessment Running..."
+            : "Run New Assessment";
+
+        setText("scanStage", status.stage || "Ready");
+        setText("progressDescription", status.message || "No assessment is running.");
+        setText("scanStatusBadge", running ? "Running" : "Idle");
+
+        el("scanStatusBadge").className =
+            "status-badge " + (running ? "running" : "");
+
+        el("progressBar").classList.toggle("indeterminate", running);
+        el("progressBar").style.width = running ? "100%" : "0%";
+
+        setText("message", status.message || "Dashboard ready.");
+
+    } catch (error) {
+        setText("message", "Unable to load dashboard data: " + error.message);
+    }
+}
+
+// Backend returns normalized audit and date fields.
+async function openAssessment(scanId) {
+    if (!scanId) return;
+
+    try {
+        const response = await fetch(
+            "/api/history/" + encodeURIComponent(scanId),
+            {cache: "no-store"}
+        );
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load report.");
+
+        currentScanId = scanId;
+
+        const audit = data.audit || data.security_audit || {};
+        const discovery = data.discovery || [];
+        const disclosure = data.disclosure || {};
+
+        setText("detailsSubtitle", "Full report for " + safeValue(data.target));
+        setText("detailScore", audit.security_score ?? "--");
+        setText("detailServices", discovery.length);
+        setText("detailFindings", audit.total_findings ?? (audit.findings || []).length);
+        setText("detailDisclosures", disclosure.total_disclosures ?? 0);
+        setText("detailTarget", data.target);
+        setText("detailDate", formatDate(data.date || data.scan_date));
+        setText("detailId", data.scan_id);
+
+        const servicesTable = el("detailServicesTable");
+        servicesTable.replaceChildren();
+
+        discovery.forEach(item => {
+            const row = document.createElement("tr");
+            ["port", "protocol", "service", "state", "product", "version"]
+                .forEach(key => createCell(row, item[key]));
+            servicesTable.appendChild(row);
+        });
+
+        fillFindings("detailFindingsTable", audit.findings || [], true);
+        fillDisclosures("detailDisclosureList", disclosure.findings || []);
+        renderFindingDetails(audit.findings || [], scanId);
+
+        const severity = audit.severity_summary || {};
+        for (const level of ["HIGH", "MEDIUM", "LOW", "INFO"]) {
+            const id = "detail" + level.charAt(0) + level.slice(1).toLowerCase();
+            setText(id, severity[level] || 0);
+        }
+
+        el("dashboardView").style.display = "none";
+        el("detailsView").style.display = "block";
+        window.scrollTo(0, 0);
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+// Comparison uses the actual backend endpoint. Legacy summaries cannot
+// be compared because they do not have detailed assessment identifiers.
+async function compareSelected() {
+    const ids = Array.from(selectedAssessments).filter(id => !id.startsWith("legacy:"));
+
+    if (ids.length !== 2) {
+        alert("Select exactly two detailed assessments to compare.");
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/compare", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({scan_ids: ids})
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Comparison failed.");
+        }
+
+        const content = el("comparisonContent");
+        content.replaceChildren();
+
+        const table = document.createElement("table");
+        const header = document.createElement("tr");
+
+        ["Metric", "Assessment 1", "Assessment 2"].forEach(value =>
+            createCell(header, value)
+        );
+        table.appendChild(header);
+
+        const fields = [
+            ["Target", "target"],
+            ["Date", "date"],
+            ["Security Score", "score"],
+            ["Services", "total_services"],
+            ["Findings", "total_findings"],
+            ["Disclosures", "total_disclosures"]
+        ];
+
+        fields.forEach(([label, key]) => {
+            const row = document.createElement("tr");
+            createCell(row, label);
+            createCell(row, key === "date" ? formatDate(data.first[key]) : data.first[key]);
+            createCell(row, key === "date" ? formatDate(data.second[key]) : data.second[key]);
+            table.appendChild(row);
+        });
+
+        content.appendChild(table);
+        el("comparisonPanel").style.display = "block";
+        el("comparisonPanel").scrollIntoView({behavior: "smooth"});
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+// Explicit user confirmation remains mandatory before starting a scan.
+async function runScan() {
+    if (!confirm(
+        "Start a new assessment using the saved authorized target and configuration?"
+    )) return;
+
+    el("scanButton").disabled = true;
+
+    try {
+        const response = await fetch("/api/run-scan", {method: "POST"});
+        const data = await response.json();
+
+        if (!response.ok) throw new Error(data.error || data.message || "Could not start assessment.");
+
+        setText("message", data.message || "Assessment started.");
+        await refreshDashboard();
+
+    } catch (error) {
+        setText("message", error.message);
+        el("scanButton").disabled = false;
+    }
+}
+
+loadScanConfiguration();
+
+</script>
+
+</body>
+</html>

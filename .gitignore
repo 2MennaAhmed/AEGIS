@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Backups
+backups/
+*.backup
+*.bak
+# Local files
+.env
+*.log
+COMMAND_HISTORY.txt
+# Local scan results
+reports/
+scope.json
+# IDE
+.vscode/
+.idea/
+# Old project versions
+*.bak_*
+*.pre_final_backup
+*.pre_final_*
+
